@@ -990,7 +990,7 @@
             orbitCtx.stroke();
             orbitCtx.setLineDash([]);
 
-            const starX = cx - cFocus, starY = cy;
+            const starX = cx + cFocus, starY = cy;
             const sMeta = STAR_TYPES[state.starType] || STAR_TYPES.main;
             const starR = state.starType === 'redGiant' ? 22 : (state.starType === 'whiteDwarf' ? 7 : 13);
 
