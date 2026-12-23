@@ -1,0 +1,1571 @@
+<!DOCTYPE html>
+<html lang="ko" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>행성 궤도·열역학·대기 진화 시뮬레이션</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                    colors: {
+                        space: {
+                            950: '#050814',
+                            900: '#0b1120',
+                            800: '#131d35',
+                            700: '#1e2c4d',
+                            600: '#2d406b'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background: radial-gradient(circle at top right, #111c3a 0%, #050814 55%, #03050c 100%);
+            color: #e2e8f0;
+            font-family: 'Inter', sans-serif;
+            min-height: 100vh;
+        }
+        .glass-card {
+            background: rgba(11, 17, 32, 0.78);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(45, 64, 107, 0.55);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+        }
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 5px;
+            background: #1e2c4d;
+            border-radius: 999px;
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #38bdf8;
+            border: 2px solid #e0f2fe;
+            cursor: pointer;
+            transition: transform 0.12s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #050814; }
+        ::-webkit-scrollbar-thumb { background: #1e2c4d; border-radius: 999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #38bdf8; }
+
+        /* 행성 공유 카드 */
+        /* 태양계 대표 행성의 알아보기 쉬운 표면 패턴 */
+        .share-planet-sphere.planet-earth {
+          background:
+            radial-gradient(ellipse at 34% 38%,#4b9b42 0 8%,transparent 9%),
+            radial-gradient(ellipse at 63% 58%,#6aa84f 0 13%,transparent 14%),
+            radial-gradient(ellipse at 48% 30%,#d8e8b0 0 4%,transparent 5%),
+            radial-gradient(circle at 32% 28%,#d8f4ff 0,#168bd0 27%,#07518e 68%,#031b3b 100%) !important;
+        }
+        .share-planet-sphere.planet-earth:before {
+          background:
+            radial-gradient(ellipse at 28% 35%,#f8fbff 0 7%,transparent 8%),
+            radial-gradient(ellipse at 68% 65%,#f8fbff 0 9%,transparent 10%),
+            radial-gradient(ellipse at 38% 58%,#4f9d43 0 12%,transparent 13%),
+            radial-gradient(ellipse at 62% 34%,#76b957 0 10%,transparent 11%) !important;
+          filter: blur(1px) !important; transform: rotate(-12deg) !important;
+        }
+        .share-planet-sphere.planet-venus {
+          background:
+            repeating-linear-gradient(165deg,transparent 0 13px,#f6d99b 16px 22px,#d8a85e 27px 34px,#f4dfb5 40px 48px),
+            radial-gradient(circle at 30% 25%,#fff0c9,#d6a45e 55%,#704321 100%) !important;
+        }
+        .share-planet-sphere.planet-venus:before {
+          background:repeating-linear-gradient(155deg,transparent 0 15px,#fff0cf88 19px 25px,transparent 31px 42px) !important;
+          filter:blur(3px) !important; transform:rotate(-15deg) !important;
+        }
+        .share-planet-sphere.planet-mars {
+          background:
+            radial-gradient(ellipse at 35% 38%,#e8a16c 0 8%,transparent 9%),
+            radial-gradient(ellipse at 62% 63%,#7b3020 0 12%,transparent 13%),
+            radial-gradient(circle at 32% 28%,#ffd1a0,#c65d32 42%,#7e2e1e 78%,#2b1010 100%) !important;
+        }
+        .share-planet-sphere.planet-mars:before {
+          background:
+            radial-gradient(ellipse at 28% 30%,#e8b98b 0 8%,transparent 9%),
+            radial-gradient(ellipse at 64% 56%,#5d241b 0 13%,transparent 14%),
+            radial-gradient(ellipse at 45% 72%,#e2a06d 0 7%,transparent 8%) !important;
+          filter:blur(2px) !important; transform:rotate(22deg) !important;
+        }
+        .share-planet-sphere.planet-jupiter {
+          background:repeating-linear-gradient(0deg,#b8794d 0 13px,#f0d5a6 14px 25px,#9b5839 27px 36px,#e6c391 38px 50px,#6f4535 52px 60px) !important;
+        }
+        .share-planet-sphere.planet-jupiter:before {
+          background:
+            radial-gradient(ellipse at 67% 62%,#a9442d 0 6%,#d77a54 7% 10%,transparent 11%),
+            repeating-linear-gradient(0deg,transparent 0 16px,#fff0d477 19px 23px,transparent 27px 36px) !important;
+          filter:blur(1.5px) !important; transform:rotate(-4deg) !important;
+        }
+        .share-planet-sphere.planet-jupiter:after {
+          background:linear-gradient(105deg,transparent 35%,#02061788 85%) !important;
+        }
+
+
+        .planet-share-overlay{position:fixed;inset:0;z-index:2147483647;background:rgba(2,6,23,.94);backdrop-filter:blur(14px);display:none;overflow:auto;padding:18px}
+        .planet-share-overlay.open{display:block}
+        .share-shell{max-width:1080px;margin:0 auto}
+        .share-page{width:min(100%,760px);margin:18px auto;background:#071225;border:1px solid rgba(125,211,252,.28);border-radius:24px;overflow:hidden;box-shadow:0 24px 80px #0009}
+        .share-front{min-height:820px;padding:34px;background:radial-gradient(circle at 78% 20%,#1d4b75 0,transparent 36%),linear-gradient(145deg,#071225,#101a39 58%,#080d1c)}
+        .share-planet-art{height:310px;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
+        .share-planet-sphere{width:230px;height:230px;border-radius:50%;position:relative;background:radial-gradient(circle at 32% 28%,#e0f2fe 0,#60a5fa 12%,#2563eb 42%,#172554 72%,#030712 100%);box-shadow:inset -28px -18px 45px #020617cc,0 0 65px #38bdf866}
+        .share-planet-sphere:before{content:"";position:absolute;inset:9% -8%;border-radius:50%;background:radial-gradient(ellipse at 28% 35%,rgba(255,255,255,.46),transparent 18%),radial-gradient(ellipse at 68% 62%,rgba(255,255,255,.26),transparent 22%),repeating-linear-gradient(var(--planet-band-angle,168deg),transparent 0 15px,hsla(var(--planet-hue,200),90%,90%,var(--planet-cloud-opacity,.2)) 18px 24px,transparent 29px 43px);transform:rotate(var(--planet-band-tilt,-18deg)) scaleY(var(--planet-band-scale,1));filter:blur(var(--planet-cloud-blur,2px));opacity:var(--planet-cloud-opacity,.65)}
+        .share-planet-sphere:after{content:"";position:absolute;inset:0;border-radius:50%;background:radial-gradient(ellipse at var(--planet-storm-x,68%) var(--planet-storm-y,35%),hsla(var(--planet-hue2,35),95%,88%,.78) 0 3%,hsla(var(--planet-hue2,35),85%,65%,.28) 4% 9%,transparent 17%),linear-gradient(105deg,transparent 35%,#02061788 85%)}
+        .share-orbit-ring{display:none !important}
+        .share-kicker{font-size:11px;letter-spacing:.28em;text-transform:uppercase;color:#7dd3fc;font-weight:800}
+        .share-title{font-size:clamp(34px,7vw,58px);line-height:1.02;font-weight:900;letter-spacing:-.04em;color:#f8fafc;margin:12px 0}
+        .share-subtitle{color:#94a3b8;font-size:13px}
+        .share-temp-status{display:inline-flex;align-items:center;gap:7px;margin-top:12px;padding:8px 13px;border-radius:999px;font-size:12px;font-weight:800;border:1px solid #ffffff30;background:#ffffff12;color:#e2e8f0}
+        .share-temp-status .dot{width:8px;height:8px;border-radius:50%;background:currentColor;box-shadow:0 0 10px currentColor}
+        .share-stat-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-top:22px}
+        .share-stat{background:#ffffff0b;border:1px solid #ffffff16;border-radius:13px;padding:12px}
+        .share-stat small{display:block;color:#94a3b8;font-size:10px;margin-bottom:5px}
+        .share-stat strong{font:700 16px ui-monospace,monospace;color:#e0f2fe}
+        .share-gases{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+        .share-gas{font-size:11px;color:#e2e8f0;background:#ffffff10;border:1px solid #ffffff20;border-radius:999px;padding:6px 10px}
+        .share-back{padding:24px;background:linear-gradient(145deg,#071225,#0b1530)}
+        .share-chart-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:18px}
+        .share-chart{background:#0b1428;border:1px solid #263957;border-radius:14px;padding:10px;min-width:0}
+        .share-chart h4{font-size:11px;color:#cbd5e1;font-weight:700;margin:0 0 8px}
+        .share-chart img{width:100%;display:block;border-radius:7px;background:#0b1428}
+        .share-chart.wide{grid-column:1/-1}
+        .share-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:14px auto 24px}
+        .share-action{border:1px solid #3b82f6;background:#172554;color:#dbeafe;padding:10px 15px;border-radius:12px;font-size:12px;font-weight:700}
+        .share-action.primary{background:#2563eb;color:white}
+        @media(max-width:600px){.planet-share-overlay{padding:8px}.share-front{padding:22px;min-height:700px}.share-planet-art{height:250px}.share-planet-sphere{width:185px;height:185px}.share-orbit-ring{width:290px;height:85px}.share-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.share-chart-grid{grid-template-columns:1fr}.share-chart.wide{grid-column:auto}}
+
+        /* 상단 공유 드롭다운이 아래쪽 시뮬레이션 패널보다 위에 표시되도록 */
+        body > header {
+            position: relative !important;
+            z-index: 10000 !important;
+            overflow: visible !important;
+        }
+        #btnTopShareMenu { position: relative; z-index: 10002; }
+        #topShareMenu {
+            position: absolute !important;
+            z-index: 10003 !important;
+            isolation: isolate;
+        }
+        body > main { position: relative; z-index: 1; }
+    </style>
+</head>
+<body class="p-3 sm:p-5">
+    <!-- 상단 헤더 -->
+    <header class="max-w-[1600px] mx-auto mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 glass-card rounded-2xl px-5 py-3.5">
+        <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-400 to-indigo-600 flex items-center justify-center shadow-lg shadow-sky-500/20 text-lg">🪐</div>
+            <div>
+                <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">행성 궤도 · 열역학 · 대기 진화 시뮬레이션</h1>
+                <p class="text-[11px] sm:text-xs text-slate-400">케플러 궤도 · 아이스-알베도 피드백 · 온실효과 · 진스 탈출 · 고도별 수직 프로파일</p>
+            </div>
+        </div>
+        <div class="flex items-center gap-2">
+            <span id="activePlanetBadge" class="px-3 py-1 rounded-full text-xs font-semibold bg-sky-500/15 text-sky-300 border border-sky-500/30">현재: 지구형 (Earth)</span>
+            <div class="relative">
+                <button id="btnTopShareMenu" aria-expanded="false" aria-controls="topShareMenu" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-200 border border-indigo-400/40 transition">공유 메뉴 ▾</button>
+                <div id="topShareMenu" class="hidden absolute right-0 top-full mt-2 z-50 min-w-52 p-2 rounded-xl border border-indigo-400/30 bg-slate-950 shadow-2xl space-y-1">
+                    <button id="btnShareCurrentPlanet" class="w-full text-left px-3 py-2 rounded-lg text-xs text-slate-100 hover:bg-indigo-500/20">현재 시뮬레이션 공유 카드</button>
+                    <button id="btnCopyShareLink" class="w-full text-left px-3 py-2 rounded-lg text-xs text-slate-100 hover:bg-indigo-500/20">압축 링크 복사</button>
+                    <button id="btnJumpSavedPlanets" class="w-full text-left px-3 py-2 rounded-lg text-xs text-slate-100 hover:bg-indigo-500/20">저장한 행성 목록으로 이동</button>
+                </div>
+            </div>
+            <button id="btnTogglePlay" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-sky-500 hover:bg-sky-400 text-slate-950 transition shadow-md shadow-sky-500/20">
+                일시정지
+            </button>
+        </div>
+    </header>
+
+    <!-- 메인 레이아웃 -->
+    <main class="max-w-[1600px] mx-auto grid grid-cols-1 xl:grid-cols-12 gap-4">
+        <!-- 좌측 제어 패널 -->
+        <aside class="xl:col-span-3 space-y-4">
+            <!-- 빠른 프리셋 -->
+            <div class="glass-card rounded-2xl p-4">
+                <h2 class="text-xs font-semibold uppercase tracking-wider text-sky-400 mb-2.5">행성 프리셋</h2>
+                <div class="grid grid-cols-3 gap-1.5">
+                    <button data-preset="earth" class="preset-btn px-2 py-1.5 rounded-lg text-xs bg-space-800 hover:bg-space-700 border border-space-600 text-slate-200 transition">지구</button>
+                    <button data-preset="venus" class="preset-btn px-2 py-1.5 rounded-lg text-xs bg-space-800 hover:bg-space-700 border border-space-600 text-slate-200 transition">금성</button>
+                    <button data-preset="mars" class="preset-btn px-2 py-1.5 rounded-lg text-xs bg-space-800 hover:bg-space-700 border border-space-600 text-slate-200 transition">화성</button>
+                    <button data-preset="jupiter" class="preset-btn px-2 py-1.5 rounded-lg text-xs bg-space-800 hover:bg-space-700 border border-space-600 text-slate-200 transition">목성</button>
+                    <button data-preset="eccentric" class="preset-btn col-span-2 px-2 py-1.5 rounded-lg text-xs bg-space-800 hover:bg-space-700 border border-space-600 text-slate-200 transition">고이심률 외계행성</button>
+                </div>
+                <div class="mt-2 pt-2 border-t border-space-700/60">
+                    <div class="text-[10px] font-semibold text-indigo-300 mb-1.5">예시 외계행성 (K2-18 b · LHS-1140 b · WASP-107 b)</div>
+                    <div class="grid grid-cols-3 gap-1.5">
+                        <button data-preset="k218b" class="preset-btn px-1.5 py-1.5 rounded-lg text-[11px] bg-indigo-500/15 hover:bg-indigo-500/30 border border-indigo-400/40 text-indigo-200 transition">K2-18 b</button>
+                        <button data-preset="lhs1140b" class="preset-btn px-1.5 py-1.5 rounded-lg text-[11px] bg-indigo-500/15 hover:bg-indigo-500/30 border border-indigo-400/40 text-indigo-200 transition">LHS-1140 b</button>
+                        <button data-preset="wasp107b" class="preset-btn px-1.5 py-1.5 rounded-lg text-[11px] bg-indigo-500/15 hover:bg-indigo-500/30 border border-indigo-400/40 text-indigo-200 transition">WASP-107 b</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 중심별 유형 선택 -->
+            <div class="glass-card rounded-2xl p-4 space-y-2.5">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-xs font-semibold uppercase tracking-wider text-amber-400">중심별 유형</h2>
+                    <span id="liveStarInfo" class="text-[11px] font-mono text-amber-300">1.00 M☉ · 5778 K</span>
+                </div>
+                <div class="grid grid-cols-3 gap-1.5">
+                    <button type="button" data-star="main" class="star-btn px-2 py-1.5 rounded-lg text-xs border transition">주계열성</button>
+                    <button type="button" data-star="whiteDwarf" class="star-btn px-2 py-1.5 rounded-lg text-xs border transition">백색왜성</button>
+                    <button type="button" data-star="redGiant" class="star-btn px-2 py-1.5 rounded-lg text-xs border transition">적색거성</button>
+                </div>
+                <p id="liveStarDesc" class="text-[11px] text-slate-400 leading-relaxed">태양과 유사한 G형 주계열성입니다. 안정적인 광도와 넓은 생명가능지대를 가집니다.</p>
+            </div>
+
+            <!-- 행성 및 궤도 파라미터 (슬라이더 + 직접 입력) -->
+            <div class="glass-card rounded-2xl p-4 space-y-3">
+                <h2 class="text-xs font-semibold uppercase tracking-wider text-sky-400">행성 및 궤도 파라미터</h2>
+
+                <div>
+                    <div class="flex justify-between items-center text-xs mb-1">
+                        <span class="text-slate-300">행성 질량 (M<sub>p</sub>)</span>
+                        <div class="flex items-center gap-1">
+                            <input type="number" id="inputMass" step="0.01" min="0.01" max="320" value="1.00"
+                                class="w-16 px-1.5 py-0.5 rounded bg-space-800 border border-space-600 text-right font-mono text-[11px] text-white focus:outline-none focus:border-sky-400">
+                            <span class="text-[10px] text-slate-400">M⊕</span>
+                        </div>
+                    </div>
+                    <input type="range" id="sliderMass" min="0.01" max="320" step="0.01" value="1.0">
+                </div>
+
+                <div>
+                    <div class="flex justify-between items-center text-xs mb-1">
+                        <span class="text-slate-300">행성 반지름 (R<sub>p</sub>)</span>
+                        <div class="flex items-center gap-1">
+                            <input type="number" id="inputRadius" step="0.01" min="0.1" max="12" value="1.00"
+                                class="w-16 px-1.5 py-0.5 rounded bg-space-800 border border-space-600 text-right font-mono text-[11px] text-white focus:outline-none focus:border-sky-400">
+                            <span class="text-[10px] text-slate-400">R⊕</span>
+                        </div>
+                    </div>
+                    <input type="range" id="sliderRadius" min="0.1" max="12" step="0.01" value="1.0">
+                </div>
+
+                <div>
+                    <div class="flex justify-between items-center text-xs mb-1">
+                        <span class="text-slate-300">궤도 긴반지름 (a)</span>
+                        <div class="flex items-center gap-1">
+                            <input type="number" id="inputA" step="0.01" min="0.01" max="10" value="1.00"
+                                class="w-16 px-1.5 py-0.5 rounded bg-space-800 border border-space-600 text-right font-mono text-[11px] text-white focus:outline-none focus:border-sky-400">
+                            <span class="text-[10px] text-slate-400">AU</span>
+                        </div>
+                    </div>
+                    <input type="range" id="sliderA" min="0.01" max="10" step="0.01" value="1.0">
+                </div>
+
+                <div>
+                    <div class="flex justify-between items-center text-xs mb-1">
+                        <span class="text-slate-300">궤도 이심률 (e)</span>
+                        <input type="number" id="inputE" step="0.001" min="0" max="0.85" value="0.017"
+                            class="w-16 px-1.5 py-0.5 rounded bg-space-800 border border-space-600 text-right font-mono text-[11px] text-white focus:outline-none focus:border-sky-400">
+                    </div>
+                    <input type="range" id="sliderE" min="0" max="0.85" step="0.001" value="0.017">
+                </div>
+
+                <div>
+                    <div class="flex justify-between items-center text-xs mb-1">
+                        <span class="text-slate-300">공전 주기 (P)</span>
+                        <span class="text-[10px] text-amber-300/90">케플러 3법칙 연동</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-1.5 mb-1.5">
+                        <div class="flex items-center gap-1 bg-space-800 border border-space-600 rounded px-1.5 py-0.5">
+                            <input type="number" id="inputPeriodYr" step="0.001" min="0.001" max="500" value="1.00"
+                                class="w-full bg-transparent text-right font-mono text-[11px] text-white focus:outline-none">
+                            <span class="text-[10px] text-slate-400">yr</span>
+                        </div>
+                        <div class="flex items-center gap-1 bg-space-800 border border-space-600 rounded px-1.5 py-0.5">
+                            <input type="number" id="inputPeriodDay" step="0.1" min="0.4" max="182625" value="365.3"
+                                class="w-full bg-transparent text-right font-mono text-[11px] text-white focus:outline-none">
+                            <span class="text-[10px] text-slate-400">d</span>
+                        </div>
+                    </div>
+                    <input type="range" id="sliderPeriod" min="0.001" max="500" step="0.01" value="1.0">
+                </div>
+            </div>
+
+            <!-- 초기 대기 성분 비율 -->
+            <div class="glass-card rounded-2xl p-4 space-y-2.5">
+                <h2 class="text-xs font-semibold uppercase tracking-wider text-indigo-400">초기 대기 성분 비율 (자동 정규화)</h2>
+
+                <div>
+                    <div class="flex justify-between text-xs mb-0.5">
+                        <span class="text-rose-400 font-medium">H₂ (수소 · f=5)</span>
+                        <span id="valH2" class="font-mono text-slate-200">0%</span>
+                    </div>
+                    <input type="range" id="sliderH2" min="0" max="100" step="1" value="0">
+                </div>
+
+                <div>
+                    <div class="flex justify-between text-xs mb-0.5">
+                        <span class="text-amber-400 font-medium">He (헬륨 · f=3)</span>
+                        <span id="valHe" class="font-mono text-slate-200">0%</span>
+                    </div>
+                    <input type="range" id="sliderHe" min="0" max="100" step="1" value="0">
+                </div>
+
+                <div>
+                    <div class="flex justify-between text-xs mb-0.5">
+                        <span class="text-fuchsia-400 font-medium">CH₄ (메테인 · 온실 · f=6)</span>
+                        <span id="valCH4" class="font-mono text-slate-200">1%</span>
+                    </div>
+                    <input type="range" id="sliderCH4" min="0" max="100" step="1" value="1">
+                </div>
+
+                <div>
+                    <div class="flex justify-between text-xs mb-0.5">
+                        <span class="text-cyan-400 font-medium">H₂O (수증기 · 온실 · f=6)</span>
+                        <span id="valH2O" class="font-mono text-slate-200">4%</span>
+                    </div>
+                    <input type="range" id="sliderH2O" min="0" max="100" step="1" value="4">
+                </div>
+
+                <div>
+                    <div class="flex justify-between text-xs mb-0.5">
+                        <span class="text-sky-400 font-medium">N₂ (질소 · f=5)</span>
+                        <span id="valN2" class="font-mono text-slate-200">78%</span>
+                    </div>
+                    <input type="range" id="sliderN2" min="0" max="100" step="1" value="78">
+                </div>
+
+                <div>
+                    <div class="flex justify-between text-xs mb-0.5">
+                        <span class="text-emerald-400 font-medium">CO₂ (이산화탄소 · 온실 · f=6)</span>
+                        <span id="valCO2" class="font-mono text-slate-200">17%</span>
+                    </div>
+                    <input type="range" id="sliderCO2" min="0" max="100" step="1" value="17">
+                </div>
+
+                <div>
+                    <div class="flex justify-between text-xs mb-0.5">
+                        <span class="text-lime-400 font-medium">O₂ (산소 · f=5)</span>
+                        <span id="valO2" class="font-mono text-slate-200">0%</span>
+                    </div>
+                    <input type="range" id="sliderO2" min="0" max="100" step="1" value="0">
+                </div>
+
+                <div>
+                    <div class="flex justify-between text-xs mb-0.5">
+                        <span class="text-orange-300 font-medium">Ar (아르곤 · f=3)</span>
+                        <span id="valAr" class="font-mono text-slate-200">0%</span>
+                    </div>
+                    <input type="range" id="sliderAr" min="0" max="100" step="1" value="0">
+                </div>
+
+                <div>
+                    <div class="flex justify-between text-xs mb-0.5">
+                        <span class="text-teal-300 font-medium">CO (일산화탄소 · f=5)</span>
+                        <span id="valCO" class="font-mono text-slate-200">0%</span>
+                    </div>
+                    <input type="range" id="sliderCO" min="0" max="100" step="1" value="0">
+                </div>
+
+                <div>
+                    <div class="flex justify-between text-xs mb-0.5">
+                        <span class="text-violet-300 font-medium">NH₃ (암모니아 · 온실 · f=6)</span>
+                        <span id="valNH3" class="font-mono text-slate-200">0%</span>
+                    </div>
+                    <input type="range" id="sliderNH3" min="0" max="100" step="1" value="0">
+                </div>
+
+                <div>
+                    <div class="flex justify-between text-xs mb-0.5">
+                        <span class="text-yellow-300 font-medium">SO₂ (이산화황 · f=6)</span>
+                        <span id="valSO2" class="font-mono text-slate-200">0%</span>
+                    </div>
+                    <input type="range" id="sliderSO2" min="0" max="100" step="1" value="0">
+                </div>
+                <div class="mt-3 pt-3 border-t border-space-700/70">
+                    <div class="flex items-center justify-between gap-2 mb-2">
+                        <h3 class="text-[11px] font-semibold text-slate-200">현재 대기 구성 비율</h3>
+                        <span id="gasTotalLabel" class="text-[10px] text-slate-400">합계 100%</span>
+                    </div>
+                    <div id="gasCompositionBar" class="flex h-3 w-full overflow-hidden rounded-full bg-slate-800" role="img" aria-label="대기 성분별 비율"></div>
+                    <div id="gasCompositionLegend" class="grid grid-cols-2 gap-x-3 gap-y-1.5 mt-2"></div>
+                    <p class="text-[10px] text-slate-500 mt-2">슬라이더 입력값을 전체 합계로 나누어 정규화한 비율입니다.</p>
+                </div>
+            </div>
+
+            <!-- 행성 저장 / 불러오기 -->
+            <div class="glass-card rounded-2xl p-4 space-y-2.5">
+                <h2 class="text-xs font-semibold uppercase tracking-wider text-emerald-400">행성 저장 / 불러오기</h2>
+                <div class="flex gap-1.5">
+                    <input type="text" id="inputPlanetName" placeholder="행성 이름 입력"
+                        class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg text-xs bg-space-800 border border-space-600 text-slate-200 placeholder-slate-500 focus:outline-none focus:border-emerald-400">
+                    <button id="btnSavePlanet" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition whitespace-nowrap">
+                        저장
+                    </button>
+                </div>
+                <p id="savedPlanetsMsg" class="hidden text-[11px] text-emerald-300 font-medium"></p>
+                <div id="savedPlanetsList" class="space-y-1.5 max-h-48 overflow-y-auto pr-0.5"></div>
+            </div>
+        </aside>
+
+        <!-- 우측 시각화 영역 -->
+        <section class="xl:col-span-9 space-y-4">
+            <!-- 상단 라이브 물리량 카드 (6개) -->
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+                <div class="glass-card rounded-xl p-3">
+                    <div class="text-[11px] text-slate-400">표면 중력 (g)</div>
+                    <div id="metricGravity" class="text-base font-bold font-mono text-white mt-0.5">9.81 m/s²</div>
+                </div>
+                <div class="glass-card rounded-xl p-3">
+                    <div class="text-[11px] text-slate-400">탈출 속도 (v<sub>e</sub>)</div>
+                    <div id="metricEscape" class="text-base font-bold font-mono text-sky-300 mt-0.5">11.19 km/s</div>
+                </div>
+                <div class="glass-card rounded-xl p-3">
+                    <div class="text-[11px] text-slate-400">평균 표면 온도 (T<sub>s</sub>)</div>
+                    <div id="metricTemp" class="text-base font-bold font-mono text-rose-300 mt-0.5">288 K</div>
+                </div>
+                <div class="glass-card rounded-xl p-3">
+                    <div class="text-[11px] text-slate-400">외기권 온도 (T<sub>exo</sub>)</div>
+                    <div id="metricTexo" class="text-base font-bold font-mono text-amber-300 mt-0.5">720 K</div>
+                </div>
+                <div class="glass-card rounded-xl p-3">
+                    <div class="text-[11px] text-slate-400">공전 주기 (P)</div>
+                    <div id="metricPeriod" class="text-sm font-bold font-mono text-emerald-300 mt-0.5">1.00 yr</div>
+                </div>
+                <div class="glass-card rounded-xl p-3">
+                    <div class="text-[11px] text-slate-400">항성 광도 (L<sub>*</sub>)</div>
+                    <div id="metricLum" class="text-base font-bold font-mono text-indigo-300 mt-0.5">1.00 L☉</div>
+                </div>
+            </div>
+
+            <!-- 실시간 궤도 애니메이션 캔버스 -->
+            <div class="glass-card rounded-2xl p-4">
+                <div class="flex items-center justify-between mb-2">
+                    <h2 class="text-xs font-semibold uppercase tracking-wider text-sky-400">실시간 케플러 타원 궤도 애니메이션</h2>
+                    <span id="liveOrbitReadout" class="text-xs font-mono text-slate-300">r = 1.00 AU · T = 288 K · A = 0.20</span>
+                </div>
+                <div class="relative w-full h-64 sm:h-80 rounded-xl overflow-hidden bg-space-950 border border-space-700/60">
+                    <canvas id="orbitCanvas" class="w-full h-full block"></canvas>
+                </div>
+            </div>
+
+            <!-- 7종 인터랙티브 차트 그리드 -->
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div class="glass-card rounded-2xl p-3.5">
+                    <h3 class="text-xs font-semibold text-slate-200 mb-2">1. 공전 거리 변화 r(t)</h3>
+                    <div class="h-52"><canvas id="chartDistance"></canvas></div>
+                </div>
+                <div class="glass-card rounded-2xl p-3.5">
+                    <h3 class="text-xs font-semibold text-slate-200 mb-2">2. 복사 평형(T<sub>eq</sub>) vs 실제 표면 온도(T<sub>s</sub>)</h3>
+                    <div class="h-52"><canvas id="chartTemp"></canvas></div>
+                </div>
+                <div class="glass-card rounded-2xl p-3.5">
+                    <h3 class="text-xs font-semibold text-slate-200 mb-2">3. 동적 본드 알베도 A(T)</h3>
+                    <div class="h-52"><canvas id="chartAlbedo"></canvas></div>
+                </div>
+                <div class="glass-card rounded-2xl p-3.5">
+                    <h3 class="text-xs font-semibold text-slate-200 mb-2">4. 10억 년 진스 탈출 잔존 비율 (%)</h3>
+                    <div class="h-52"><canvas id="chartEscape"></canvas></div>
+                </div>
+                <div class="glass-card rounded-2xl p-3.5">
+                    <h3 class="text-xs font-semibold text-slate-200 mb-2">5. 고도별 대기 온도 분포 (0 ~ 100 km)</h3>
+                    <div class="h-52"><canvas id="chartAltTemp"></canvas></div>
+                </div>
+                <div class="glass-card rounded-2xl p-3.5">
+                    <h3 class="text-xs font-semibold text-slate-200 mb-2">6. 고도별 전체 기체 대비 성분 비율 (%)</h3>
+                    <div class="h-52"><canvas id="chartAltComp"></canvas></div>
+                </div>
+                <div class="glass-card rounded-2xl p-3.5 md:col-span-2 lg:col-span-3">
+                    <h3 class="text-xs font-semibold text-slate-200 mb-2">7. 특정 기체 성분의 고도별 잔존 비율 (지표면 n<sub>i</sub>(0) 대비 %)</h3>
+                    <div class="h-56"><canvas id="chartAltDensity"></canvas></div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+
+    <!-- 저장 행성 공유 카드 상세 화면 -->
+    <div id="planetShareOverlay" class="planet-share-overlay" role="dialog" aria-modal="true" aria-label="행성 공유 카드">
+      <div class="share-shell">
+        <div class="flex items-center justify-between gap-3 max-w-[760px] mx-auto mt-2">
+          <div><div class="text-xs font-bold text-sky-300 tracking-widest">EXOPLANET ARCHIVE</div><div id="shareScreenTitle" class="text-sm font-semibold text-white mt-1">행성 상세 카드</div></div>
+          <button id="btnClosePlanetShare" class="share-action">닫기 ✕</button>
+        </div>
+        <div id="shareFrontPage" class="share-page share-front">
+          <div class="flex justify-between items-center"><span class="share-kicker">Planet profile · 01 / 02</span><span class="text-[10px] text-slate-400">SCIENTIFIC SIMULATION</span></div>
+          <div class="share-planet-art"><div class="share-orbit-ring"></div><div id="sharePlanetSphere" class="share-planet-sphere"></div></div>
+          <div class="share-kicker">A WORLD BEYOND OUR SOLAR SYSTEM</div>
+          <h2 id="sharePlanetName" class="share-title">행성 이름</h2>
+          <p class="share-subtitle">모델 기반 추정 행성 · 실제 관측 이미지가 아닌 시각적 콘셉트</p>
+          <div id="shareTempStatus" class="share-temp-status"><span class="dot"></span><span>온도 상태 계산 중</span></div>
+          <div id="shareStats" class="share-stat-grid"></div>
+          <div class="mt-7"><div class="share-kicker">ATMOSPHERIC COMPOSITION</div><div id="shareGases" class="share-gases"></div></div>
+          <div class="mt-8 pt-4 border-t border-white/10 flex justify-between text-[10px] text-slate-500"><span>EXOPLANET SIMULATOR</span><span id="shareDate"></span></div>
+        </div>
+        <div id="shareBackPage" class="share-page share-back" style="display:none">
+          <div class="flex justify-between items-center"><div><div class="share-kicker">SIMULATION DATA · 02 / 02</div><h2 id="shareBackName" class="text-2xl font-black text-white mt-2">행성 그래프</h2></div><span class="text-xs text-slate-400">7 CHARTS</span></div>
+          <div id="shareCharts" class="share-chart-grid"></div>
+          <p class="text-[10px] text-slate-500 mt-5">그래프는 현재 시뮬레이터의 가정과 계산 모델에 따른 결과이며 관측 데이터와 구분됩니다.</p>
+        </div>
+        <div class="share-actions">
+          <button id="btnShareFrontBack" class="share-action primary">앞·뒷면 인스타 공유 / 저장</button>
+          <button id="btnShowFront" class="share-action">앞면 보기</button>
+          <button id="btnShowBack" class="share-action">뒷면 그래프 보기</button>
+        </div>
+      </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+    <script>
+        // ==========================================
+        // 1. 물리 상수 및 메타데이터
+        // ==========================================
+        const G_CONST = 6.67430e-11;
+        const SIGMA = 5.670374e-8;
+        const K_B = 1.380649e-23;
+        const R_GAS = 8.31446;
+        const AU = 1.4959787e11;
+        const YEAR = 365.25 * 24 * 3600;
+        const M_SUN = 1.989e30;
+        const R_SUN = 6.9634e8;
+        const M_EARTH = 5.972e24;
+        const R_EARTH = 6.371e6;
+        const TOTAL_MASS_INIT = 5.15e18;
+        const STORAGE_KEY = 'exoplanet_saved_list_v2';
+
+        const GAS_META = {
+            H2:  { label: 'H₂',  M: 0.002, f: 5, greenhouse: false, ghWeight: 0.0, color: '#ef4444' },
+            He:  { label: 'He',  M: 0.004, f: 3, greenhouse: false, ghWeight: 0.0, color: '#f97316' },
+            CH4: { label: 'CH₄', M: 0.016, f: 6, greenhouse: true,  ghWeight: 1.3, color: '#ec4899' },
+            H2O: { label: 'H₂O', M: 0.018, f: 6, greenhouse: true,  ghWeight: 0.9, color: '#06b6d4' },
+            N2:  { label: 'N₂',  M: 0.028, f: 5, greenhouse: false, ghWeight: 0.0, color: '#3b82f6' },
+            CO2: { label: 'CO₂', M: 0.044, f: 6, greenhouse: true,  ghWeight: 0.8, color: '#10b981' },
+            O2:  { label: 'O₂',  M: 0.032, f: 5, greenhouse: false, ghWeight: 0.0, color: '#84cc16' },
+            Ar:  { label: 'Ar',  M: 0.040, f: 3, greenhouse: false, ghWeight: 0.0, color: '#fdba74' },
+            CO:  { label: 'CO',  M: 0.028, f: 5, greenhouse: false, ghWeight: 0.0, color: '#5eead4' },
+            NH3: { label: 'NH₃', M: 0.017, f: 6, greenhouse: true,  ghWeight: 0.7, color: '#c4b5fd' },
+            SO2: { label: 'SO₂', M: 0.064, f: 6, greenhouse: false, ghWeight: 0.0, color: '#fde047' }
+        };
+
+        const STAR_TYPES = {
+            main: {
+                name: '주계열성',
+                massSun: 1.0,
+                radiusSun: 1.0,
+                tempK: 5778,
+                color: '#fde047',
+                glow: 'rgba(253, 224, 71, 0.5)',
+                desc: '태양과 유사한 G형 주계열성입니다. 안정적인 광도와 넓은 생명가능지대를 가집니다.'
+            },
+            whiteDwarf: {
+                name: '백색왜성',
+                massSun: 0.6,
+                radiusSun: 0.015,
+                tempK: 12000,
+                color: '#e0f2fe',
+                glow: 'rgba(186, 230, 253, 0.65)',
+                desc: '밀도가 매우 높고 표면온도는 뜨겁지만 반지름이 작아 광도가 매우 낮습니다.'
+            },
+            redGiant: {
+                name: '적색거성',
+                massSun: 1.2,
+                radiusSun: 15.0,
+                tempK: 3400,
+                color: '#fb923c',
+                glow: 'rgba(251, 146, 60, 0.55)',
+                desc: '진화 말기에 크게 부풀어 오른 별입니다. 온도는 낮지만 표면적이 커 광도가 매우 높습니다.'
+            }
+        };
+
+        const PRESETS = {
+            earth: {
+                label: '지구형 (Earth)',
+                starType: 'main', starMassSun: 1.0, starRadiusSun: 1.0, starTempK: 5778,
+                massEarth: 1.0, radiusEarth: 1.0, aAU: 1.0, e: 0.017, periodYears: 1.0,
+                rawGases: { H2: 0, He: 0, CH4: 1, H2O: 4, N2: 78, CO2: 17, O2: 0, Ar: 0, CO: 0, NH3: 0, SO2: 0 }
+            },
+            venus: {
+                label: '금성형 (Venus)',
+                starType: 'main', starMassSun: 1.0, starRadiusSun: 1.0, starTempK: 5778,
+                massEarth: 0.815, radiusEarth: 0.949, aAU: 0.72, e: 0.007, periodYears: 0.615,
+                rawGases: { H2: 0, He: 0, CH4: 0, H2O: 1, N2: 4, CO2: 95 }
+            },
+            mars: {
+                label: '화성형 (Mars)',
+                starType: 'main', starMassSun: 1.0, starRadiusSun: 1.0, starTempK: 5778,
+                massEarth: 0.107, radiusEarth: 0.532, aAU: 1.52, e: 0.093, periodYears: 1.88,
+                rawGases: { H2: 0, He: 0, CH4: 0, H2O: 0, N2: 5, CO2: 95 }
+            },
+            jupiter: {
+                label: '목성형 (Jupiter)',
+                starType: 'main', starMassSun: 1.0, starRadiusSun: 1.0, starTempK: 5778,
+                massEarth: 317.8, radiusEarth: 11.2, aAU: 5.2, e: 0.049, periodYears: 11.86,
+                rawGases: { H2: 88, He: 10, CH4: 1, H2O: 1, N2: 0, CO2: 0 }
+            },
+            eccentric: {
+                label: '고이심률 외계행성',
+                starType: 'main', starMassSun: 1.0, starRadiusSun: 1.0, starTempK: 5778,
+                massEarth: 0.8, radiusEarth: 0.9, aAU: 1.0, e: 0.35, periodYears: 1.0,
+                rawGases: { H2: 5, He: 5, CH4: 5, H2O: 10, N2: 45, CO2: 30 }
+            },
+            k218b: {
+                label: 'K2-18 b',
+                starType: 'main', starMassSun: 0.495, starRadiusSun: 0.445, starTempK: 3457,
+                massEarth: 8.63, radiusEarth: 2.61, aAU: 0.143, e: 0.09, periodYears: 0.090,
+                rawGases: { H2: 80, He: 12, CH4: 3, H2O: 2, N2: 1, CO2: 2 }
+            },
+            lhs1140b: {
+                label: 'LHS-1140 b',
+                starType: 'main', starMassSun: 0.184, starRadiusSun: 0.216, starTempK: 3096,
+                massEarth: 5.60, radiusEarth: 1.73, aAU: 0.095, e: 0.03, periodYears: 0.068,
+                rawGases: { H2: 0, He: 0, CH4: 2, H2O: 10, N2: 68, CO2: 20 }
+            },
+            wasp107b: {
+                label: 'WASP-107 b',
+                starType: 'main', starMassSun: 0.683, starRadiusSun: 0.67, starTempK: 4425,
+                massEarth: 30.5, radiusEarth: 10.5, aAU: 0.055, e: 0.06, periodYears: 0.016,
+                rawGases: { H2: 84, He: 10, CH4: 1, H2O: 3, N2: 0, CO2: 2 }
+            }
+        };
+
+        // ==========================================
+        // 2. 애플리케이션 상태
+        // ==========================================
+        const state = {
+            label: '지구형 (Earth)',
+            starType: 'main',
+            starMassSun: 1.0,
+            starRadiusSun: 1.0,
+            starTempK: 5778,
+            massEarth: 1.0,
+            radiusEarth: 1.0,
+            aAU: 1.0,
+            e: 0.017,
+            periodYears: 1.0,
+            rawGases: { H2: 0, He: 0, CH4: 1, H2O: 4, N2: 78, CO2: 17, O2: 0, Ar: 0, CO: 0, NH3: 0, SO2: 0 },
+            playing: true,
+            animIndex: 0,
+            simData: null
+        };
+
+        const charts = {};
+
+        // ==========================================
+        // 3. 물리 계산 함수
+        // ==========================================
+        function solveKepler(M, e) {
+            let E = M;
+            for (let i = 0; i < 12; i++) {
+                const f = E - e * Math.sin(E) - M;
+                const fp = 1 - e * Math.cos(E);
+                const dE = f / fp;
+                E -= dE;
+                if (Math.abs(dE) < 1e-6) break;
+            }
+            return E;
+        }
+
+        function getAlbedo(T) {
+            const fIce = 1.0 / (1.0 + Math.exp((T - 255.0) / 8.0));
+            return 0.15 * (1 - fIce) + 0.70 * fIce;
+        }
+
+        function getNormalizedGases() {
+            const keys = Object.keys(GAS_META);
+            let sum = 0;
+            keys.forEach(k => { sum += Math.max(0, state.rawGases[k] ?? 0); });
+            const out = {};
+            if (sum <= 0) {
+                keys.forEach(k => { out[k] = 0; });
+                out.N2 = 1;
+                return out;
+            }
+            keys.forEach(k => { out[k] = Math.max(0, state.rawGases[k] ?? 0) / sum; });
+            return out;
+        }
+
+        function calcJeansFactor(T_exo, M_gas, M_p, R_p) {
+            const mParticle = M_gas / 6.02214e23;
+            const lam = (G_CONST * M_p * mParticle) / (R_p * K_B * Math.max(50, T_exo));
+            if (lam > 100) return 0.0;
+            return (1.0 + lam) * Math.exp(-lam);
+        }
+
+        function runSimulation() {
+            const R_star = state.starRadiusSun * R_SUN;
+            const L_star = 4 * Math.PI * (R_star ** 2) * SIGMA * (state.starTempK ** 4);
+            const L_sun = 4 * Math.PI * (R_SUN ** 2) * SIGMA * (5778 ** 4);
+
+            const M_p = state.massEarth * M_EARTH;
+            const R_p = state.radiusEarth * R_EARTH;
+            const g_p = G_CONST * M_p / (R_p ** 2);
+            const v_esc = Math.sqrt(2 * G_CONST * M_p / R_p);
+
+            const a = state.aAU * AU;
+            const e = state.e;
+            const periodSec = state.periodYears * YEAR;
+
+            const fracs = getNormalizedGases();
+            const massesInit = {};
+            let tau = 0.2;
+            let C_total = 0;
+            let cpMassSum = 0;
+            const surfaceArea = 4 * Math.PI * (R_p ** 2);
+
+            Object.keys(GAS_META).forEach(k => {
+                const meta = GAS_META[k];
+                const m = TOTAL_MASS_INIT * fracs[k];
+                massesInit[k] = m;
+                const moles = m / meta.M;
+                const cpMolar = (meta.f / 2.0 + 1.0) * R_GAS;
+                C_total += (moles * cpMolar) / surfaceArea;
+                cpMassSum += fracs[k] * (cpMolar / meta.M);
+                if (meta.greenhouse) {
+                    tau += meta.ghWeight * (fracs[k] / 0.25);
+                }
+            });
+
+            const C_p = C_total + 1e7;
+            const eps = 1.0 / (1.0 + Math.min(2.5, tau));
+
+            const nA = 360;
+            const totalTimeA = 3 * periodSec;
+            const dtA = totalTimeA / (nA - 1);
+            const tYrArr = [], rArr = [], TeqArr = [], TsurfArr = [], AArr = [], angleArr = [];
+
+            let T_cur = Math.min(1800, Math.max(80, Math.pow((L_star * 0.75) / (16 * Math.PI * SIGMA * a * a * eps), 0.25)));
+
+            for (let i = 0; i < nA; i++) {
+                const t = i * dtA;
+                const meanAnomaly = ((2 * Math.PI * t) / periodSec) % (2 * Math.PI);
+                const E = solveKepler(meanAnomaly, e);
+                const r = a * (1 - e * Math.cos(E));
+                const trueAnomaly = Math.atan2(Math.sqrt(1 - e * e) * Math.sin(E), Math.cos(E) - e);
+
+                const A = getAlbedo(T_cur);
+                const F_in = (L_star * (1 - A)) / (16 * Math.PI * r * r);
+                const T_eq = Math.pow(F_in / SIGMA, 0.25);
+                const F_out = eps * SIGMA * Math.pow(T_cur, 4);
+                const dT = ((F_in - F_out) / C_p) * Math.min(dtA, 86400 * 30);
+                T_cur = Math.max(30, Math.min(3500, T_cur + dT));
+
+                tYrArr.push(t / YEAR);
+                rArr.push(r / AU);
+                TeqArr.push(T_eq);
+                TsurfArr.push(T_cur);
+                AArr.push(A);
+                angleArr.push(trueAnomaly);
+            }
+
+            const tail = TsurfArr.slice(-120);
+            const T_avg = tail.reduce((acc, v) => acc + v, 0) / tail.length;
+            const T_exo = Math.max(200, T_avg * 2.5);
+
+            const nB = 101;
+            const tMyr = [], escHist = {}, curMass = {};
+            Object.keys(GAS_META).forEach(k => { escHist[k] = []; curMass[k] = massesInit[k]; });
+            const ESC_COEFF = 0.08;
+
+            for (let i = 0; i < nB; i++) {
+                tMyr.push(i * 10);
+                Object.keys(GAS_META).forEach(k => {
+                    const base = massesInit[k];
+                    escHist[k].push(base > 0 ? (curMass[k] / base) * 100 : 0);
+                    const factor = calcJeansFactor(T_exo, GAS_META[k].M, M_p, R_p);
+                    curMass[k] = Math.max(0, curMass[k] - curMass[k] * factor * ESC_COEFF);
+                });
+            }
+
+            const altitudes = [], T_profile = [];
+            const lapse = g_p / Math.max(400, cpMassSum);
+
+            for (let z = 0; z <= 100; z += 2) {
+                altitudes.push(z);
+                if (z <= 12) {
+                    T_profile.push(Math.max(120, T_avg - lapse * z * 1000));
+                } else if (z <= 50) {
+                    const tTrop = Math.max(120, T_avg - lapse * 12000);
+                    T_profile.push(tTrop + (z - 12) * 1.2);
+                } else {
+                    const tStrat = Math.max(120, T_avg - lapse * 12000) + 38 * 1.2;
+                    T_profile.push(tStrat + (z - 50) * 3.5);
+                }
+            }
+
+            const n0 = {}, nRelProfile = {}, nAbsProfile = {};
+            Object.keys(GAS_META).forEach(k => {
+                n0[k] = massesInit[k] / GAS_META[k].M;
+                nRelProfile[k] = [];
+                nAbsProfile[k] = [];
+                let rel = 1.0;
+                for (let i = 0; i < altitudes.length; i++) {
+                    nRelProfile[k].push(rel * 100);
+                    nAbsProfile[k].push(n0[k] * rel);
+                    if (i < altitudes.length - 1) {
+                        const dz = (altitudes[i + 1] - altitudes[i]) * 1000;
+                        const Tmid = (T_profile[i] + T_profile[i + 1]) / 2;
+                        const Hi = (R_GAS * Tmid) / (GAS_META[k].M * g_p);
+                        rel *= Math.exp(-dz / Hi);
+                    }
+                }
+            });
+
+            const compFracProfile = {};
+            Object.keys(GAS_META).forEach(k => { compFracProfile[k] = []; });
+            for (let i = 0; i < altitudes.length; i++) {
+                let totalN = 0;
+                Object.keys(GAS_META).forEach(k => { totalN += nAbsProfile[k][i]; });
+                Object.keys(GAS_META).forEach(k => {
+                    compFracProfile[k].push(totalN > 0 ? (nAbsProfile[k][i] / totalN) * 100 : 0);
+                });
+            }
+
+            state.simData = {
+                tYrArr, rArr, TeqArr, TsurfArr, AArr, angleArr,
+                tMyr, escHist, altitudes, T_profile, nRelProfile, compFracProfile,
+                g_p, v_esc, T_avg, T_exo, L_ratio: L_star / L_sun
+            };
+
+            document.getElementById('metricGravity').textContent = `${g_p.toFixed(2)} m/s²`;
+            document.getElementById('metricEscape').textContent = `${(v_esc / 1000).toFixed(2)} km/s`;
+            document.getElementById('metricTemp').textContent = `${T_avg.toFixed(0)} K`;
+            document.getElementById('metricTexo').textContent = `${T_exo.toFixed(0)} K`;
+            const pYrStr = state.periodYears < 0.1 ? state.periodYears.toFixed(3) : state.periodYears.toFixed(2);
+            document.getElementById('metricPeriod').textContent = `${pYrStr} yr (${(state.periodYears * 365.25).toFixed(0)} d)`;
+            document.getElementById('metricLum').textContent = `${(L_star / L_sun) < 0.01 ? (L_star / L_sun).toExponential(1) : (L_star / L_sun).toFixed(2)} L☉`;
+
+            updateCharts();
+        }
+
+        // ==========================================
+        // 4. Chart.js 렌더링
+        // ==========================================
+        const baseChartOpts = (xLabel, yLabel) => ({
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: false,
+            interaction: { mode: 'nearest', intersect: false },
+            plugins: {
+                legend: { labels: { color: '#cbd5e1', boxWidth: 10, font: { size: 10 } } }
+            },
+            scales: {
+                x: {
+                    ticks: { color: '#94a3b8', font: { size: 10 }, maxTicksLimit: 6 },
+                    grid: { color: 'rgba(51,65,85,0.35)' },
+                    title: { display: true, text: xLabel, color: '#94a3b8', font: { size: 10 } }
+                },
+                y: {
+                    ticks: { color: '#94a3b8', font: { size: 10 }, maxTicksLimit: 6 },
+                    grid: { color: 'rgba(51,65,85,0.35)' },
+                    title: { display: true, text: yLabel, color: '#94a3b8', font: { size: 10 } }
+                }
+            }
+        });
+
+        function renderLineChart(id, data, options) {
+            const ctx = document.getElementById(id).getContext('2d');
+            if (charts[id]) {
+                charts[id].data = data;
+                charts[id].options = options;
+                charts[id].update();
+            } else {
+                charts[id] = new Chart(ctx, { type: 'line', data, options });
+            }
+        }
+
+        function updateCharts() {
+            const d = state.simData;
+            if (!d) return;
+            const tLabels = d.tYrArr.map(v => v.toFixed(2));
+
+            renderLineChart('chartDistance', {
+                labels: tLabels,
+                datasets: [{ label: 'r (AU)', data: d.rArr, borderColor: '#a78bfa', borderWidth: 2, pointRadius: 0 }]
+            }, baseChartOpts('시간 (yr)', '거리 (AU)'));
+
+            renderLineChart('chartTemp', {
+                labels: tLabels,
+                datasets: [
+                    { label: 'Teq (K)', data: d.TeqArr, borderColor: '#94a3b8', borderDash: [4, 4], borderWidth: 1.5, pointRadius: 0 },
+                    { label: 'Ts (K)', data: d.TsurfArr, borderColor: '#f43f5e', borderWidth: 2, pointRadius: 0 }
+                ]
+            }, baseChartOpts('시간 (yr)', '온도 (K)'));
+
+            renderLineChart('chartAlbedo', {
+                labels: tLabels,
+                datasets: [{ label: '알베도 A', data: d.AArr, borderColor: '#2dd4bf', borderWidth: 2, pointRadius: 0 }]
+            }, baseChartOpts('시간 (yr)', '알베도'));
+
+            renderLineChart('chartEscape', {
+                labels: d.tMyr,
+                datasets: Object.keys(GAS_META).map(k => ({
+                    label: GAS_META[k].label, data: d.escHist[k], borderColor: GAS_META[k].color, borderWidth: 2, pointRadius: 0
+                }))
+            }, {
+                ...baseChartOpts('시간 (Myr)', '잔존 비율 (%)'),
+                scales: { ...baseChartOpts('시간 (Myr)', '잔존 비율 (%)').scales, y: { ...baseChartOpts('시간 (Myr)', '잔존 비율 (%)').scales.y, min: 0, max: 100 } }
+            });
+
+            renderLineChart('chartAltTemp', {
+                datasets: [{ label: '온도 (K)', data: d.altitudes.map((z, i) => ({ x: d.T_profile[i], y: z })), borderColor: '#fb923c', borderWidth: 2, pointRadius: 0 }]
+            }, {
+                ...baseChartOpts('온도 (K)', '고도 (km)'),
+                scales: {
+                    x: { type: 'linear', ticks: { color: '#94a3b8', font: { size: 10 } }, grid: { color: 'rgba(51,65,85,0.35)' }, title: { display: true, text: '온도 (K)', color: '#94a3b8', font: { size: 10 } } },
+                    y: { type: 'linear', min: 0, max: 100, ticks: { color: '#94a3b8', font: { size: 10 } }, grid: { color: 'rgba(51,65,85,0.35)' }, title: { display: true, text: '고도 (km)', color: '#94a3b8', font: { size: 10 } } }
+                }
+            });
+
+            renderLineChart('chartAltComp', {
+                datasets: Object.keys(GAS_META).map(k => ({
+                    label: GAS_META[k].label, data: d.altitudes.map((z, i) => ({ x: d.compFracProfile[k][i], y: z })), borderColor: GAS_META[k].color, borderWidth: 2, pointRadius: 0
+                }))
+            }, {
+                ...baseChartOpts('성분 비율 (%)', '고도 (km)'),
+                scales: {
+                    x: { type: 'linear', min: 0, max: 100, ticks: { color: '#94a3b8', font: { size: 10 } }, grid: { color: 'rgba(51,65,85,0.35)' }, title: { display: true, text: '전체 기체 대비 비율 (%)', color: '#94a3b8', font: { size: 10 } } },
+                    y: { type: 'linear', min: 0, max: 100, ticks: { color: '#94a3b8', font: { size: 10 } }, grid: { color: 'rgba(51,65,85,0.35)' }, title: { display: true, text: '고도 (km)', color: '#94a3b8', font: { size: 10 } } }
+                }
+            });
+
+            renderLineChart('chartAltDensity', {
+                datasets: Object.keys(GAS_META).map(k => ({
+                    label: GAS_META[k].label, data: d.altitudes.map((z, i) => ({ x: d.nRelProfile[k][i], y: z })), borderColor: GAS_META[k].color, borderWidth: 2, pointRadius: 0
+                }))
+            }, {
+                ...baseChartOpts('지표면 대비 상대 밀도 (%)', '고도 (km)'),
+                scales: {
+                    x: { type: 'linear', min: 0, max: 100, ticks: { color: '#94a3b8', font: { size: 10 } }, grid: { color: 'rgba(51,65,85,0.35)' }, title: { display: true, text: '지표면 대비 잔존 비율 nᵢ(z)/nᵢ(0) (%)', color: '#94a3b8', font: { size: 10 } } },
+                    y: { type: 'linear', min: 0, max: 100, ticks: { color: '#94a3b8', font: { size: 10 } }, grid: { color: 'rgba(51,65,85,0.35)' }, title: { display: true, text: '고도 (km)', color: '#94a3b8', font: { size: 10 } } }
+                }
+            });
+        }
+
+        // ==========================================
+        // 5. 실시간 궤도 캔버스 애니메이션
+        // ==========================================
+        const orbitCanvas = document.getElementById('orbitCanvas');
+        const orbitCtx = orbitCanvas.getContext('2d');
+
+        function resizeOrbitCanvas() {
+            const rect = orbitCanvas.parentElement.getBoundingClientRect();
+            orbitCanvas.width = Math.max(300, Math.floor(rect.width));
+            orbitCanvas.height = Math.max(180, Math.floor(rect.height));
+        }
+
+        function drawOrbitFrame() {
+            const w = orbitCanvas.width;
+            const h = orbitCanvas.height;
+            orbitCtx.clearRect(0, 0, w, h);
+
+            orbitCtx.fillStyle = 'rgba(255,255,255,0.35)';
+            for (let i = 0; i < 36; i++) {
+                orbitCtx.fillRect((i * 197) % w, (i * 113) % h, 1.5, 1.5);
+            }
+
+            const cx = w / 2, cy = h / 2, e = state.e, pad = 28;
+            const maxRx = Math.max(40, (w / 2) - pad);
+            const maxRy = Math.max(40, (h / 2) - pad);
+            const sqrtFactor = Math.sqrt(Math.max(0.05, 1 - e * e));
+            const rx = Math.min(maxRx, maxRy / sqrtFactor);
+            const ry = rx * sqrtFactor;
+            const cFocus = rx * e;
+
+            orbitCtx.beginPath();
+            orbitCtx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+            orbitCtx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+            orbitCtx.setLineDash([5, 5]);
+            orbitCtx.lineWidth = 1.5;
+            orbitCtx.stroke();
+            orbitCtx.setLineDash([]);
+
+            const starX = cx - cFocus, starY = cy;
+            const sMeta = STAR_TYPES[state.starType] || STAR_TYPES.main;
+            const starR = state.starType === 'redGiant' ? 22 : (state.starType === 'whiteDwarf' ? 7 : 13);
+
+            const grad = orbitCtx.createRadialGradient(starX, starY, starR * 0.2, starX, starY, starR * 2.8);
+            grad.addColorStop(0, sMeta.color);
+            grad.addColorStop(0.4, sMeta.glow);
+            grad.addColorStop(1, 'rgba(0,0,0,0)');
+            orbitCtx.fillStyle = grad;
+            orbitCtx.beginPath();
+            orbitCtx.arc(starX, starY, starR * 2.8, 0, Math.PI * 2);
+            orbitCtx.fill();
+
+            orbitCtx.fillStyle = sMeta.color;
+            orbitCtx.beginPath();
+            orbitCtx.arc(starX, starY, starR, 0, Math.PI * 2);
+            orbitCtx.fill();
+
+            if (state.simData && state.simData.angleArr.length > 0) {
+                const idx = Math.floor(state.animIndex) % state.simData.angleArr.length;
+                const theta = state.simData.angleArr[idx];
+                const rNorm = (1 - e * e) / (1 + e * Math.cos(theta));
+                const px = starX + rx * rNorm * Math.cos(theta);
+                const py = starY + ry * rNorm * Math.sin(theta);
+
+                const curT = state.simData.TsurfArr[idx];
+                const curR = state.simData.rArr[idx];
+                const curA = state.simData.AArr[idx];
+
+                const pColor = curT < 255 ? '#93c5fd' : (curT > 350 ? '#fb7185' : '#38bdf8');
+                const pSize = Math.max(5, Math.min(11, 5 + Math.log10(state.radiusEarth + 1) * 4));
+
+                orbitCtx.beginPath();
+                orbitCtx.arc(px, py, pSize + 4, 0, Math.PI * 2);
+                orbitCtx.fillStyle = 'rgba(56, 189, 248, 0.22)';
+                orbitCtx.fill();
+
+                orbitCtx.beginPath();
+                orbitCtx.arc(px, py, pSize, 0, Math.PI * 2);
+                orbitCtx.fillStyle = pColor;
+                orbitCtx.fill();
+
+                document.getElementById('liveOrbitReadout').textContent =
+                    `r = ${curR.toFixed(2)} AU · T = ${curT.toFixed(0)} K · A = ${curA.toFixed(2)}`;
+
+                if (state.playing) {
+                    state.animIndex = (state.animIndex + 0.5) % state.simData.angleArr.length;
+                }
+            }
+
+            requestAnimationFrame(drawOrbitFrame);
+        }
+
+        // ==========================================
+        // 6. UI 동기화, 저장/불러오기 및 이벤트
+        // ==========================================
+        function syncSlidersFromState(skipInputId = null) {
+            const badge = document.getElementById('activePlanetBadge');
+            if (badge) badge.textContent = `현재: ${state.label}`;
+
+            const sMass = document.getElementById('sliderMass');
+            const sRadius = document.getElementById('sliderRadius');
+            const sA = document.getElementById('sliderA');
+            const sE = document.getElementById('sliderE');
+            const sPeriod = document.getElementById('sliderPeriod');
+
+            const iMass = document.getElementById('inputMass');
+            const iRadius = document.getElementById('inputRadius');
+            const iA = document.getElementById('inputA');
+            const iE = document.getElementById('inputE');
+            const iPeriodYr = document.getElementById('inputPeriodYr');
+            const iPeriodDay = document.getElementById('inputPeriodDay');
+
+            if (sMass) sMass.value = state.massEarth;
+            if (iMass && skipInputId !== 'inputMass') iMass.value = Number(state.massEarth).toFixed(2);
+            if (sRadius) sRadius.value = state.radiusEarth;
+            if (iRadius && skipInputId !== 'inputRadius') iRadius.value = Number(state.radiusEarth).toFixed(2);
+            if (sA) sA.value = state.aAU;
+            if (iA && skipInputId !== 'inputA') iA.value = Number(state.aAU).toFixed(2);
+            if (sE) sE.value = state.e;
+            if (iE && skipInputId !== 'inputE') iE.value = Number(state.e).toFixed(3);
+            if (sPeriod) sPeriod.value = Math.min(500, Math.max(0.001, state.periodYears));
+            if (iPeriodYr && skipInputId !== 'inputPeriodYr') iPeriodYr.value = state.periodYears < 0.1 ? state.periodYears.toFixed(4) : state.periodYears.toFixed(2);
+            if (iPeriodDay && skipInputId !== 'inputPeriodDay') iPeriodDay.value = (state.periodYears * 365.25).toFixed(1);
+
+            const fracs = getNormalizedGases();
+            for (const name of Object.keys(GAS_META)) {
+                const slider = document.getElementById(`slider${name}`);
+                const valEl = document.getElementById(`val${name}`);
+                if (slider) slider.value = state.rawGases[name] ?? 0;
+                if (valEl) valEl.textContent = `${((fracs[name] ?? 0) * 100).toFixed(1)}%`;
+            }
+            // 정규화된 대기 조성 막대와 범례 갱신
+            const gasBar = document.getElementById('gasCompositionBar');
+            const gasLegend = document.getElementById('gasCompositionLegend');
+            if (gasBar && gasLegend) {
+                gasBar.replaceChildren(); gasLegend.replaceChildren();
+                Object.keys(GAS_META).forEach(name => {
+                    const fraction = fracs[name] ?? 0;
+                    if (fraction <= 0) return;
+                    const percent = fraction * 100;
+                    const segment = document.createElement('div');
+                    segment.style.width = `${percent}%`; segment.style.background = GAS_META[name].color;
+                    segment.title = `${GAS_META[name].label}: ${percent.toFixed(1)}%`;
+                    gasBar.appendChild(segment);
+                    const item = document.createElement('div'); item.className = 'flex items-center justify-between gap-2 text-[10px]';
+                    const left = document.createElement('span'); left.className = 'flex items-center gap-1.5 min-w-0 text-slate-300';
+                    const dot = document.createElement('span'); dot.className = 'inline-block w-2 h-2 rounded-full shrink-0'; dot.style.background = GAS_META[name].color;
+                    const label = document.createElement('span'); label.textContent = GAS_META[name].label;
+                    left.append(dot, label);
+                    const value = document.createElement('span'); value.className = 'font-mono text-slate-100'; value.textContent = `${percent.toFixed(1)}%`;
+                    item.append(left, value); gasLegend.appendChild(item);
+                });
+                document.getElementById('gasTotalLabel').textContent = '합계 100.0%';
+                if (!gasLegend.childElementCount) gasLegend.textContent = '표시할 대기 성분이 없습니다.';
+            }
+
+            const starInfoEl = document.getElementById('liveStarInfo');
+            const starDescEl = document.getElementById('liveStarDesc');
+            const sType = STAR_TYPES[state.starType] || STAR_TYPES.main;
+            if (starInfoEl) starInfoEl.textContent = `${state.starMassSun.toFixed(2)} M☉ · ${Math.round(state.starTempK)} K`;
+            if (starDescEl) starDescEl.textContent = sType.desc;
+
+            document.querySelectorAll('.star-btn').forEach(btn => {
+                const active = btn.dataset.star === state.starType;
+                btn.classList.toggle('bg-amber-500/20', active);
+                btn.classList.toggle('border-amber-400', active);
+                btn.classList.toggle('text-amber-200', active);
+                btn.classList.toggle('font-semibold', active);
+                btn.classList.toggle('bg-space-800', !active);
+                btn.classList.toggle('border-space-600', !active);
+                btn.classList.toggle('text-slate-200', !active);
+            });
+        }
+
+        function bindControl(id, handler, isNumberInput = false) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.addEventListener('input', () => {
+                const val = parseFloat(el.value);
+                if (Number.isNaN(val)) return;
+                handler(val);
+                syncSlidersFromState(isNumberInput ? id : null);
+                runSimulation();
+            });
+            if (isNumberInput) {
+                el.addEventListener('blur', () => {
+                    syncSlidersFromState(null);
+                });
+            }
+        }
+
+        function loadSavedPlanets() {
+            try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); } catch { return []; }
+        }
+
+        function savePlanetsList(list) {
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(list)); } catch {}
+        }
+
+        function renderSavedPlanets() {
+            const container = document.getElementById('savedPlanetsList');
+            if (!container) return;
+            const list = loadSavedPlanets();
+            if (list.length === 0) {
+                container.innerHTML = '<p class="text-[11px] text-slate-500 text-center py-2">저장된 행성이 없습니다.</p>';
+                return;
+            }
+            container.innerHTML = '';
+            list.forEach((p, idx) => {
+                const card = document.createElement('div');
+                card.className = 'flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg bg-space-800/90 hover:bg-space-700 border border-space-600/80 cursor-pointer transition';
+                const sName = (STAR_TYPES[p.starType] || STAR_TYPES.main).name;
+                const info = document.createElement('div'); info.className = 'min-w-0 flex-1';
+                const title = document.createElement('div'); title.className = 'text-xs font-semibold text-white truncate'; title.textContent = p.name || '이름 없는 행성';
+                const detail = document.createElement('div'); detail.className = 'text-[10px] font-mono text-slate-400 truncate'; detail.textContent = `${p.massEarth}M⊕ · ${p.aAU}AU · ${sName} · 카드 열기 ↗`;
+                info.append(title, detail);
+                const del = document.createElement('button'); del.type = 'button'; del.dataset.del = String(idx); del.className = 'del-planet-btn px-1.5 py-0.5 rounded text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 text-xs font-bold transition'; del.title = '삭제'; del.textContent = '×';
+                card.append(info, del);
+                card.addEventListener('click', (e) => {
+                    if (e.target.closest('.del-planet-btn')) return;
+                    state.label = p.name;
+                    state.starType = p.starType || 'main';
+                    state.starMassSun = p.starMassSun ?? 1.0;
+                    state.starRadiusSun = p.starRadiusSun ?? 1.0;
+                    state.starTempK = p.starTempK ?? 5778;
+                    state.massEarth = p.massEarth ?? 1.0;
+                    state.radiusEarth = p.radiusEarth ?? 1.0;
+                    state.aAU = p.aAU ?? 1.0;
+                    state.e = p.e ?? 0.017;
+                    state.periodYears = p.periodYears ?? 1.0;
+                    state.rawGases = { H2: 0, He: 0, CH4: 0, H2O: 0, N2: 0, CO2: 0, O2: 0, Ar: 0, CO: 0, NH3: 0, SO2: 0, ...(p.rawGases || {}) };
+                    state.animIndex = 0;
+                    syncSlidersFromState();
+                    runSimulation();
+                    populatePlanetShare(p);
+                });
+                const delBtn = card.querySelector('.del-planet-btn');
+                if (delBtn) {
+                    delBtn.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        const nextList = loadSavedPlanets();
+                        nextList.splice(idx, 1);
+                        savePlanetsList(nextList);
+                        renderSavedPlanets();
+                    });
+                }
+                container.appendChild(card);
+            });
+        }
+
+        const btnSavePlanetEl = document.getElementById('btnSavePlanet');
+        if (btnSavePlanetEl) {
+            btnSavePlanetEl.addEventListener('click', () => {
+                const nameInput = document.getElementById('inputPlanetName');
+                const msgEl = document.getElementById('savedPlanetsMsg');
+                const name = nameInput.value.trim() || `커스텀 행성 ${loadSavedPlanets().length + 1}`;
+                const list = loadSavedPlanets();
+                list.unshift({
+                    name,
+                    starType: state.starType,
+                    starMassSun: state.starMassSun,
+                    starRadiusSun: state.starRadiusSun,
+                    starTempK: state.starTempK,
+                    massEarth: state.massEarth,
+                    radiusEarth: state.radiusEarth,
+                    aAU: state.aAU,
+                    e: state.e,
+                    periodYears: state.periodYears,
+                    rawGases: { ...state.rawGases },
+                    savedMetrics: { gravity: document.getElementById('metricGravity')?.textContent || '', escape: document.getElementById('metricEscape')?.textContent || '', temp: document.getElementById('metricTemp')?.textContent || '', texo: document.getElementById('metricTexo')?.textContent || '', period: document.getElementById('metricPeriod')?.textContent || '', lum: document.getElementById('metricLum')?.textContent || '' }
+                });
+                savePlanetsList(list);
+                state.label = name;
+                nameInput.value = '';
+                msgEl.textContent = `'${name}' 저장 완료!`;
+                msgEl.classList.remove('hidden');
+                setTimeout(() => msgEl.classList.add('hidden'), 2000);
+                syncSlidersFromState();
+                renderSavedPlanets();
+            });
+        }
+
+
+        // ==========================================
+        // 저장 행성 상세 카드 / Instagram 이미지 내보내기
+        // ==========================================
+        const SHARE_CHARTS = [
+            ['chartDistance','1. 공전 거리 변화 r(t)'],['chartTemp','2. 복사 평형·표면 온도'],
+            ['chartAlbedo','3. 동적 본드 알베도 A(T)'],['chartEscape','4. 진스 탈출 잔존 비율'],
+            ['chartAltTemp','5. 고도별 대기 온도'],['chartAltComp','6. 고도별 대기 조성'],
+            ['chartAltDensity','7. 고도별 기체 잔존 비율']
+        ];
+        let activeSharePlanet = null;
+        const shareOverlay = document.getElementById('planetShareOverlay');
+        function showShareSide(side) {
+            const front = side === 'front';
+            document.getElementById('shareFrontPage').style.display = front ? '' : 'none';
+            document.getElementById('shareBackPage').style.display = front ? 'none' : '';
+            document.getElementById('shareScreenTitle').textContent = front ? '행성 프로필 · 앞면' : '시뮬레이션 그래프 · 뒷면';
+        }
+        function getPlanetTemperatureStatus(tempK) {
+            const t = Number(tempK);
+            if (!Number.isFinite(t)) return { label: '온도 정보 없음', detail: '온도 미확인', color: '#94a3b8' };
+            if (t < 200) return { label: '극저온', detail: '200 K 미만', color: '#60a5fa' };
+            if (t < 273.15) return { label: '저온 · 빙결 가능', detail: '200–273 K', color: '#7dd3fc' };
+            if (t < 320) return { label: '온난', detail: '273–320 K', color: '#86efac' };
+            if (t < 373.15) return { label: '고온', detail: '320–373 K', color: '#fbbf24' };
+            return { label: '극고온', detail: '373 K 이상', color: '#fb7185' };
+        }
+        function populatePlanetShare(p) {
+            activeSharePlanet = p;
+            document.getElementById('sharePlanetName').textContent = p.name || '이름 없는 행성';
+            document.getElementById('shareBackName').textContent = `${p.name || '행성'} · 시뮬레이션 결과`;
+            document.getElementById('shareDate').textContent = new Date().toLocaleDateString('ko-KR');
+            const m = p.savedMetrics || {};
+            const tempValue = Number.parseFloat(String(m.temp || '').replace(/[^0-9.+-]/g, ''));
+            const tempStatus = getPlanetTemperatureStatus(tempValue);
+            const statusEl = document.getElementById('shareTempStatus');
+            statusEl.style.color = tempStatus.color;
+            statusEl.style.borderColor = `${tempStatus.color}66`;
+            statusEl.innerHTML = `<span class="dot"></span><span>온도 상태: ${tempStatus.label} · ${Number.isFinite(tempValue) ? `${tempValue.toFixed(0)} K` : tempStatus.detail}</span>`;
+            const stats = [
+                ['온도 분류', tempStatus.label],
+                ['질량', `${Number(p.massEarth).toFixed(2)} M⊕`],['반지름',`${Number(p.radiusEarth).toFixed(2)} R⊕`],
+                ['궤도 반장축',`${Number(p.aAU).toFixed(3)} AU`],['이심률',Number(p.e).toFixed(3)],
+                ['표면 중력',m.gravity || '계산값'],['탈출 속도',m.escape || '계산값'],
+                ['표면 온도',m.temp || '시뮬레이션 값'],['외기권 온도',m.texo || '시뮬레이션 값'],
+                ['공전 주기',m.period || `${Number(p.periodYears).toFixed(3)} yr`],['항성 광도',m.lum || '모델값']
+            ];
+            document.getElementById('shareStats').innerHTML = stats.map(([k,v]) => `<div class="share-stat"><small>${k}</small><strong>${String(v)}</strong></div>`).join('');
+            const gases = p.rawGases || {};
+            const total = Object.values(gases).reduce((a,v)=>a+Math.max(0,Number(v)||0),0) || 1;
+            const gasWrap = document.getElementById('shareGases'); gasWrap.replaceChildren();
+            Object.keys(gases)
+                .map(k => ({ key: k, value: Math.max(0, Number(gases[k]) || 0) }))
+                .filter(item => item.value > 0 && GAS_META[item.key])
+                .sort((a, b) => b.value - a.value)
+                .forEach(({ key, value }) => {
+                    const chip = document.createElement('span'); chip.className='share-gas';
+                    chip.textContent = `${GAS_META[key].label} ${(value/total*100).toFixed(1)}%`;
+                    gasWrap.appendChild(chip);
+                });
+            if (!gasWrap.childElementCount) gasWrap.textContent = '대기 성분 정보 없음';
+            // 대기 조성뿐 아니라 행성의 질량·반지름·온도·궤도도 시드에 반영해
+            // 행성마다 고유한 색조, 구름 띠, 폭풍 무늬를 안정적으로 생성한다.
+            const gasKeys = Object.keys(GAS_META);
+            const gasWeight = gasKeys.reduce((sum, key, index) =>
+                sum + (Math.max(0, Number(gases[key]) || 0) * (index + 1) * 17), 0);
+            const seedText = [
+                p.name || '', p.massEarth ?? '', p.radiusEarth ?? '', p.aAU ?? '',
+                p.e ?? '', m.temp || '', m.texo || '', gasWeight.toFixed(2)
+            ].join('|');
+            let seed = 2166136261;
+            for (let i = 0; i < seedText.length; i++) {
+                seed ^= seedText.charCodeAt(i);
+                seed = Math.imul(seed, 16777619);
+            }
+            const rand = (n) => ((seed >>> (n % 24)) ^ Math.imul(n + 11, 2654435761)) >>> 0;
+            const hue = rand(3) % 360;
+            const hue2 = (hue + 65 + rand(7) % 150) % 360;
+            const bandAngle = 135 + rand(11) % 75;
+            const bandTilt = -32 + rand(13) % 65;
+            const stormX = 24 + rand(17) % 53;
+            const stormY = 22 + rand(19) % 56;
+            const cloudOpacity = (0.25 + (rand(23) % 55) / 100).toFixed(2);
+            const sphere = document.getElementById('sharePlanetSphere');
+            const presetLabel = String(p.label || p.name || '').toLowerCase();
+            const planetClass = /earth|지구/.test(presetLabel) ? 'planet-earth'
+                : /venus|금성/.test(presetLabel) ? 'planet-venus'
+                : /mars|화성/.test(presetLabel) ? 'planet-mars'
+                : /jupiter|목성/.test(presetLabel) ? 'planet-jupiter' : '';
+            sphere.classList.remove('planet-earth','planet-venus','planet-mars','planet-jupiter');
+            if (planetClass) sphere.classList.add(planetClass);
+            sphere.style.setProperty('--planet-hue', hue);
+            sphere.style.setProperty('--planet-hue2', hue2);
+            sphere.style.setProperty('--planet-band-angle', `${bandAngle}deg`);
+            sphere.style.setProperty('--planet-band-tilt', `${bandTilt}deg`);
+            sphere.style.setProperty('--planet-band-scale', (0.72 + (rand(29) % 65) / 100).toFixed(2));
+            sphere.style.setProperty('--planet-cloud-opacity', cloudOpacity);
+            sphere.style.setProperty('--planet-cloud-blur', `${1 + rand(31) % 5}px`);
+            sphere.style.setProperty('--planet-storm-x', `${stormX}%`);
+            sphere.style.setProperty('--planet-storm-y', `${stormY}%`);
+            sphere.style.background = `
+                radial-gradient(ellipse at ${25 + rand(37) % 20}% ${22 + rand(41) % 18}%,
+                    hsl(${(hue + 38) % 360} 95% 91%) 0%, hsl(${hue} 82% 67%) 15%, transparent 38%),
+                radial-gradient(ellipse at ${65 + rand(43) % 20}% ${58 + rand(47) % 20}%,
+                    hsl(${hue2} 76% 56%) 0%, transparent 42%),
+                radial-gradient(circle at 32% 28%, hsl(${(hue + 28) % 360} 90% 88%),
+                    hsl(${hue} 78% 52%) 42%, hsl(${hue2} 72% 30%) 72%, #020617 100%)`;
+            sphere.style.boxShadow = `inset -28px -18px 45px #020617cc, 0 0 65px hsla(${hue},90%,65%,.42)`;
+            const grid = document.getElementById('shareCharts'); grid.replaceChildren();
+            SHARE_CHARTS.forEach(([id,title],i) => {
+                const wrap=document.createElement('div'); wrap.className='share-chart'+(i===6?' wide':'');
+                const h=document.createElement('h4'); h.textContent=title; wrap.appendChild(h);
+                const canvas=document.getElementById(id); const img=document.createElement('img'); img.alt=title;
+                try { img.src = charts[id] ? charts[id].toBase64Image('image/png',1) : canvas.toDataURL('image/png'); }
+                catch { img.alt='그래프를 불러오지 못했습니다.'; }
+                wrap.appendChild(img); grid.appendChild(wrap);
+            });
+            showShareSide('front');
+            // 공유 오버레이를 body의 마지막 자식으로 이동해 상위 메뉴/레이아웃의
+            // stacking context 및 overflow clipping 영향을 받지 않도록 한다.
+            if (shareOverlay.parentElement !== document.body) document.body.appendChild(shareOverlay);
+            const topShareMenu = document.getElementById('topShareMenu');
+            if (topShareMenu) topShareMenu.classList.add('hidden');
+            const topShareToggle = document.getElementById('btnTopShareMenu');
+            if (topShareToggle) topShareToggle.setAttribute('aria-expanded', 'false');
+            shareOverlay.classList.add('open');
+            shareOverlay.style.display = 'block';
+            document.body.style.overflow = 'hidden';
+        }
+        function closePlanetShare(){
+            shareOverlay.classList.remove('open');
+            shareOverlay.style.display = 'none';
+            document.body.style.overflow = '';
+        }
+        document.getElementById('btnClosePlanetShare').addEventListener('click',closePlanetShare);
+        shareOverlay.addEventListener('click',e=>{if(e.target===shareOverlay)closePlanetShare();});
+        document.getElementById('btnShowFront').addEventListener('click',()=>showShareSide('front'));
+        document.getElementById('btnShowBack').addEventListener('click',()=>showShareSide('back'));
+        document.addEventListener('keydown',e=>{if(e.key==='Escape')closePlanetShare();});
+        async function exportSharePages(){
+            if(!window.html2canvas){alert('이미지 저장 모듈을 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.');return;}
+            const front=document.getElementById('shareFrontPage'), back=document.getElementById('shareBackPage');
+            const oldFront=front.style.display, oldBack=back.style.display;
+            const pages=[['앞면',front],['뒷면',back]], files=[];
+            for(const [label,node] of pages){
+                front.style.display=node===front?'':'none'; back.style.display=node===back?'':'none';
+                await new Promise(r=>setTimeout(r,120));
+                const canvas=await window.html2canvas(node,{backgroundColor:'#071225',scale:2,useCORS:true});
+                const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+                if(blob) files.push(new File([blob],`${(activeSharePlanet?.name||'planet').replace(/[^\w가-힣-]/g,'_')}_${label}.png`,{type:'image/png'}));
+            }
+            front.style.display=oldFront;back.style.display=oldBack;
+            if(files.length && navigator.canShare && navigator.canShare({files}) && navigator.share){
+                try{await navigator.share({title:`${activeSharePlanet?.name||'행성'} 행성 카드`,text:'외계행성 시뮬레이션 카드',files});return;}catch(err){if(err.name==='AbortError')return;}
+            }
+            for(const file of files){const url=URL.createObjectURL(file);const a=document.createElement('a');a.href=url;a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);}
+            alert('앞면과 뒷면 이미지를 저장했습니다. 인스타그램 게시물에 두 장을 함께 선택해 올리면 됩니다.');
+        }
+        document.getElementById('btnShareFrontBack').addEventListener('click',exportSharePages);
+
+        // 행성 및 궤도 파라미터 이벤트 바인딩
+        bindControl('sliderMass', v => { state.massEarth = v; });
+        bindControl('inputMass', v => { state.massEarth = Math.max(0.01, Math.min(320, v)); }, true);
+        bindControl('sliderRadius', v => { state.radiusEarth = v; });
+        bindControl('inputRadius', v => { state.radiusEarth = Math.max(0.1, Math.min(12, v)); }, true);
+        bindControl('sliderA', v => {
+            state.aAU = v;
+            state.starMassSun = (state.aAU ** 3) / (state.periodYears ** 2);
+            state.animIndex = 0;
+        });
+        bindControl('inputA', v => {
+            state.aAU = Math.max(0.01, Math.min(10, v));
+            state.starMassSun = (state.aAU ** 3) / (state.periodYears ** 2);
+            state.animIndex = 0;
+        }, true);
+        bindControl('sliderE', v => { state.e = v; state.animIndex = 0; });
+        bindControl('inputE', v => { state.e = Math.max(0, Math.min(0.85, v)); state.animIndex = 0; }, true);
+
+        const updatePeriodYears = (yr) => {
+            const clampedYr = Math.max(0.001, Math.min(500, yr));
+            state.periodYears = clampedYr;
+            state.starMassSun = (state.aAU ** 3) / (clampedYr ** 2);
+            state.animIndex = 0;
+        };
+        bindControl('sliderPeriod', updatePeriodYears);
+        bindControl('inputPeriodYr', updatePeriodYears, true);
+        bindControl('inputPeriodDay', d => updatePeriodYears(d / 365.25), true);
+
+        bindControl('sliderH2', v => state.rawGases.H2 = v);
+        bindControl('sliderHe', v => state.rawGases.He = v);
+        bindControl('sliderCH4', v => state.rawGases.CH4 = v);
+        bindControl('sliderH2O', v => state.rawGases.H2O = v);
+        bindControl('sliderN2', v => state.rawGases.N2 = v);
+        bindControl('sliderCO2', v => state.rawGases.CO2 = v);
+        bindControl('sliderO2', v => state.rawGases.O2 = v);
+        bindControl('sliderAr', v => state.rawGases.Ar = v);
+        bindControl('sliderCO', v => state.rawGases.CO = v);
+        bindControl('sliderNH3', v => state.rawGases.NH3 = v);
+        bindControl('sliderSO2', v => state.rawGases.SO2 = v);
+
+        document.querySelectorAll('.preset-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const p = PRESETS[btn.dataset.preset];
+                if (!p) return;
+                state.label = p.label;
+                state.starType = p.starType;
+                state.starMassSun = p.starMassSun;
+                state.starRadiusSun = p.starRadiusSun;
+                state.starTempK = p.starTempK;
+                state.massEarth = p.massEarth;
+                state.radiusEarth = p.radiusEarth;
+                state.aAU = p.aAU;
+                state.e = p.e;
+                state.periodYears = p.periodYears;
+                state.rawGases = { ...p.rawGases };
+                state.animIndex = 0;
+                syncSlidersFromState();
+                runSimulation();
+            });
+        });
+
+        document.querySelectorAll('.star-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const key = btn.dataset.star;
+                const s = STAR_TYPES[key];
+                if (!s) return;
+                state.starType = key;
+                state.starMassSun = s.massSun;
+                state.starRadiusSun = s.radiusSun;
+                state.starTempK = s.tempK;
+                state.periodYears = Math.sqrt((state.aAU ** 3) / Math.max(0.01, state.starMassSun));
+                state.animIndex = 0;
+                syncSlidersFromState();
+                runSimulation();
+            });
+        });
+
+        document.getElementById('btnTogglePlay').addEventListener('click', (e) => {
+            state.playing = !state.playing;
+            e.target.textContent = state.playing ? '일시정지' : '재생';
+        });
+
+        const topShareMenu = document.getElementById('topShareMenu');
+        const topShareToggle = document.getElementById('btnTopShareMenu');
+        topShareToggle.addEventListener('click', () => {
+            const opening = topShareMenu.classList.contains('hidden');
+            topShareMenu.classList.toggle('hidden', !opening);
+            topShareToggle.setAttribute('aria-expanded', String(opening));
+        });
+        document.addEventListener('click', e => {
+            if (!topShareMenu.contains(e.target) && !topShareToggle.contains(e.target)) {
+                topShareMenu.classList.add('hidden'); topShareToggle.setAttribute('aria-expanded', 'false');
+            }
+        });
+        document.getElementById('btnJumpSavedPlanets').addEventListener('click', () => {
+            document.getElementById('savedPlanetsList').scrollIntoView({behavior:'smooth', block:'center'});
+            topShareMenu.classList.add('hidden'); topShareToggle.setAttribute('aria-expanded', 'false');
+        });
+        document.getElementById('btnShareCurrentPlanet').addEventListener('click', () => {
+            const snapshot = {
+                name: state.label || '현재 시뮬레이션 행성', massEarth: state.massEarth, radiusEarth: state.radiusEarth,
+                aAU: state.aAU, e: state.e, periodYears: state.periodYears, rawGases: {...state.rawGases},
+                savedMetrics: {
+                    gravity: document.getElementById('metricGravity')?.textContent || '',
+                    escape: document.getElementById('metricEscape')?.textContent || '',
+                    temp: document.getElementById('metricTemp')?.textContent || '',
+                    texo: document.getElementById('metricTexo')?.textContent || '',
+                    period: document.getElementById('metricPeriod')?.textContent || '',
+                    lum: document.getElementById('metricLum')?.textContent || ''
+                }
+            };
+            populatePlanetShare(snapshot);
+            topShareMenu.classList.add('hidden'); topShareToggle.setAttribute('aria-expanded', 'false');
+        });
+
+        document.getElementById('btnCopyShareLink').addEventListener('click', () => {
+            const payload = {
+                l: state.label, st: state.starType,
+                sm: Number(state.starMassSun.toFixed(3)),
+                sr: Number(state.starRadiusSun.toFixed(3)),
+                stK: Math.round(state.starTempK),
+                m: Number(state.massEarth.toFixed(3)),
+                r: Number(state.radiusEarth.toFixed(3)),
+                a: Number(state.aAU.toFixed(4)),
+                e: Number(state.e.toFixed(3)),
+                p: Number(state.periodYears.toFixed(4)),
+                g: state.rawGases
+            };
+            const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+            const shareUrl = `${window.location.origin}${window.location.pathname}#p=${encoded}`;
+
+            const ta = document.createElement('textarea');
+            ta.value = shareUrl;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+
+            const btn = document.getElementById('btnCopyShareLink');
+            const prev = btn.textContent;
+            btn.textContent = '링크 복사됨!';
+            setTimeout(() => { btn.textContent = prev; }, 1800);
+        });
+
+        function applyStateFromHash() {
+            const hash = window.location.hash || '';
+            if (!hash.startsWith('#p=')) return;
+            try {
+                const jsonStr = decodeURIComponent(escape(atob(hash.slice(3))));
+                const p = JSON.parse(jsonStr);
+                state.label = p.l || state.label;
+                state.starType = p.st || state.starType;
+                state.starMassSun = p.sm ?? state.starMassSun;
+                state.starRadiusSun = p.sr ?? state.starRadiusSun;
+                state.starTempK = p.stK ?? state.starTempK;
+                state.massEarth = p.m ?? state.massEarth;
+                state.radiusEarth = p.r ?? state.radiusEarth;
+                state.aAU = p.a ?? state.aAU;
+                state.e = p.e ?? state.e;
+                state.periodYears = p.p ?? state.periodYears;
+                if (p.g) state.rawGases = { H2: 0, He: 0, CH4: 0, H2O: 0, N2: 0, CO2: 0, O2: 0, Ar: 0, CO: 0, NH3: 0, SO2: 0, ...p.g };
+            } catch {}
+        }
+
+        window.addEventListener('resize', resizeOrbitCanvas);
+
+        window.addEventListener('DOMContentLoaded', () => {
+            applyStateFromHash();
+            resizeOrbitCanvas();
+            renderSavedPlanets();
+            syncSlidersFromState();
+            runSimulation();
+            drawOrbitFrame();
+        });
+    </script>
+</body>
+</html>
