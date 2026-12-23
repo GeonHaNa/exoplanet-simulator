@@ -741,7 +741,7 @@
             const nA = 360;
             const totalTimeA = 3 * periodSec;
             const dtA = totalTimeA / (nA - 1);
-            const tYrArr = [], rArr = [], TeqArr = [], TsurfArr = [], AArr = [], angleArr = [];
+            const tYrArr = [], rArr = [], TeqArr = [], TsurfArr = [], AArr = [], angleArr = [], eccentricAnomalyArr = [];
 
             let T_cur = Math.min(1800, Math.max(80, Math.pow((L_star * 0.75) / (16 * Math.PI * SIGMA * a * a * eps), 0.25)));
 
@@ -765,6 +765,7 @@
                 TsurfArr.push(T_cur);
                 AArr.push(A);
                 angleArr.push(trueAnomaly);
+                eccentricAnomalyArr.push(E);
             }
 
             const tail = TsurfArr.slice(-120);
@@ -831,7 +832,7 @@
             }
 
             state.simData = {
-                tYrArr, rArr, TeqArr, TsurfArr, AArr, angleArr,
+                tYrArr, rArr, TeqArr, TsurfArr, AArr, angleArr, eccentricAnomalyArr,
                 tMyr, escHist, altitudes, T_profile, nRelProfile, compFracProfile,
                 g_p, v_esc, T_avg, T_exo, L_ratio: L_star / L_sun
             };
@@ -1007,12 +1008,11 @@
             orbitCtx.arc(starX, starY, starR, 0, Math.PI * 2);
             orbitCtx.fill();
 
-            if (state.simData && state.simData.angleArr.length > 0) {
-                const idx = Math.floor(state.animIndex) % state.simData.angleArr.length;
-                const theta = state.simData.angleArr[idx];
-                const rNorm = (1 - e * e) / (1 + e * Math.cos(theta));
-                const px = starX + rx * rNorm * Math.cos(theta);
-                const py = starY + ry * rNorm * Math.sin(theta);
+            if (state.simData && state.simData.eccentricAnomalyArr.length > 0) {
+                const idx = Math.floor(state.animIndex) % state.simData.eccentricAnomalyArr.length;
+                const E = state.simData.eccentricAnomalyArr[idx];
+                const px = cx + rx * Math.cos(E);
+                const py = cy + ry * Math.sin(E);
 
                 const curT = state.simData.TsurfArr[idx];
                 const curR = state.simData.rArr[idx];
